@@ -1,0 +1,335 @@
+
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--font-sans); background: transparent; }
+  .db { padding: 0; }
+  .header { display: flex; justify-content: space-between; align-items: center; padding: 1rem 0 0.75rem; border-bottom: 0.5px solid var(--color-border-tertiary); margin-bottom: 1rem; }
+  .header-left h2 { font-size: 16px; font-weight: 500; color: var(--color-text-primary); }
+  .header-left p { font-size: 12px; color: var(--color-text-secondary); margin-top: 2px; }
+  .header-right { display: flex; gap: 8px; align-items: center; }
+  .month-nav { display: flex; align-items: center; gap: 6px; }
+  .month-nav button { background: var(--color-background-secondary); border: 0.5px solid var(--color-border-secondary); border-radius: var(--border-radius-md); padding: 4px 10px; font-size: 13px; cursor: pointer; color: var(--color-text-primary); }
+  .month-nav button:hover { background: var(--color-background-tertiary); }
+  .month-label { font-size: 13px; font-weight: 500; color: var(--color-text-primary); min-width: 80px; text-align: center; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 1rem; }
+  .kpi { background: var(--color-background-secondary); border-radius: var(--border-radius-md); padding: 0.75rem 1rem; }
+  .kpi-label { font-size: 11px; color: var(--color-text-secondary); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+  .kpi-val { font-size: 22px; font-weight: 500; color: var(--color-text-primary); }
+  .kpi-sub { font-size: 11px; margin-top: 2px; }
+  .over { color: #E24B4A; } .under { color: #1D9E75; } .neutral { color: var(--color-text-secondary); }
+  .chart-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 1rem; }
+  .card { background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); padding: 1rem 1.25rem; }
+  .card-title { font-size: 12px; font-weight: 500; color: var(--color-text-secondary); margin-bottom: 0.75rem; text-transform: uppercase; letter-spacing: 0.4px; }
+  .legend { display: flex; gap: 14px; margin-bottom: 8px; font-size: 11px; color: var(--color-text-secondary); }
+  .legend span { display: flex; align-items: center; gap: 4px; }
+  .dot { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+  .tbl-wrap { overflow: auto; max-height: 340px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  thead th { position: sticky; top: 0; background: var(--color-background-primary); border-bottom: 0.5px solid var(--color-border-secondary); padding: 8px 10px; text-align: left; font-weight: 500; font-size: 11px; color: var(--color-text-secondary); text-transform: uppercase; letter-spacing: 0.4px; white-space: nowrap; z-index: 2; }
+  thead th:last-child, thead th:nth-child(3), thead th:nth-child(4), thead th:nth-child(5) { text-align: right; }
+  tbody tr { border-bottom: 0.5px solid var(--color-border-tertiary); transition: background 0.1s; }
+  tbody tr:hover { background: var(--color-background-secondary); }
+  tbody td { padding: 7px 10px; color: var(--color-text-primary); vertical-align: middle; }
+  tbody td:nth-child(3), tbody td:nth-child(4), tbody td:nth-child(5) { text-align: right; font-variant-numeric: tabular-nums; }
+  .badge { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 10px; font-weight: 500; }
+  .badge-over { background: #FCEBEB; color: #A32D2D; }
+  .badge-under { background: #EAF3DE; color: #3B6D11; }
+  .badge-ok { background: var(--color-background-secondary); color: var(--color-text-secondary); }
+  .var-bar-wrap { display: flex; align-items: center; gap: 6px; justify-content: flex-end; }
+  .var-mini { height: 4px; border-radius: 2px; min-width: 2px; }
+  .loc-name { font-weight: 500; color: var(--color-text-primary); }
+  .loc-region { font-size: 10px; color: var(--color-text-secondary); }
+  .edit-cell input { width: 90px; border: 0.5px solid var(--color-border-secondary); border-radius: 4px; padding: 3px 6px; font-size: 12px; text-align: right; background: var(--color-background-primary); color: var(--color-text-primary); }
+  .edit-cell input:focus { outline: none; border-color: #378ADD; box-shadow: 0 0 0 2px rgba(55,138,221,0.2); }
+  .filter-row { display: flex; gap: 8px; margin-bottom: 0.75rem; align-items: center; }
+  .filter-row select, .filter-row input[type=text] { font-size: 12px; padding: 5px 8px; border-radius: var(--border-radius-md); border: 0.5px solid var(--color-border-secondary); background: var(--color-background-primary); color: var(--color-text-primary); }
+  .filter-row input[type=text] { flex: 1; }
+  .trend-spark { display: flex; gap: 2px; align-items: flex-end; height: 20px; }
+  .trend-bar { width: 5px; border-radius: 1px; }
+</style>
+
+<div class="db">
+  <div class="header">
+    <div class="header-left">
+      <h2>Admin expense tracker</h2>
+      <p>Actual vs projected costs — all locations</p>
+    </div>
+    <div class="header-right">
+      <div class="month-nav">
+        <button onclick="prevMonth()">‹</button>
+        <span class="month-label" id="monthLabel">—</span>
+        <button onclick="nextMonth()">›</button>
+      </div>
+      <button onclick="exportCSV()" style="font-size:12px;padding:5px 12px;">Export CSV</button>
+    </div>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi"><div class="kpi-label">Total projected</div><div class="kpi-val" id="kTotalProj">—</div><div class="kpi-sub neutral" id="kProjSub">all 35 locations</div></div>
+    <div class="kpi"><div class="kpi-label">Total actual</div><div class="kpi-val" id="kTotalAct">—</div><div class="kpi-sub" id="kActSub">—</div></div>
+    <div class="kpi"><div class="kpi-label">Variance</div><div class="kpi-val" id="kVar">—</div><div class="kpi-sub" id="kVarPct">—</div></div>
+    <div class="kpi"><div class="kpi-label">Locations over budget</div><div class="kpi-val" id="kOver">—</div><div class="kpi-sub" id="kUnder">—</div></div>
+  </div>
+
+  <div class="chart-row">
+    <div class="card" style="grid-column: 1 / -1;">
+      <div class="card-title">Actual vs projected by location (top 20 shown)</div>
+      <div class="legend">
+        <span><span class="dot" style="background:#378ADD"></span>Projected</span>
+        <span><span class="dot" style="background:#1D9E75"></span>Actual (under)</span>
+        <span><span class="dot" style="background:#E24B4A"></span>Actual (over)</span>
+      </div>
+      <div style="position:relative;width:100%;height:200px;">
+        <canvas id="locChart" role="img" aria-label="Bar chart comparing actual vs projected costs for top 20 locations">Actual vs projected expense data by location.</canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:1rem;">
+    <div class="card-title">Monthly trend — total spend</div>
+    <div class="legend">
+      <span><span class="dot" style="background:#378ADD;border-radius:50%;"></span>Projected</span>
+      <span><span class="dot" style="background:#1D9E75;border-radius:50%;"></span>Actual</span>
+    </div>
+    <div style="position:relative;width:100%;height:120px;">
+      <canvas id="trendChart" role="img" aria-label="Line chart of monthly projected vs actual spend">Monthly spend trend data.</canvas>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Location breakdown — click actual to edit</div>
+    <div class="filter-row">
+      <input type="text" id="searchBox" placeholder="Search locations…" oninput="renderTable()">
+      <select id="filterStatus" onchange="renderTable()">
+        <option value="all">All status</option>
+        <option value="over">Over budget</option>
+        <option value="under">Under budget</option>
+      </select>
+      <select id="sortCol" onchange="renderTable()">
+        <option value="name">Sort: name</option>
+        <option value="projected">Sort: projected</option>
+        <option value="actual">Sort: actual</option>
+        <option value="variance">Sort: variance</option>
+      </select>
+    </div>
+    <div class="tbl-wrap" id="tblWrap"></div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const LOCATIONS = [
+  {name:'Mumbai HQ',region:'West'},
+  {name:'Delhi Central',region:'North'},
+  {name:'Bangalore Tech',region:'South'},
+  {name:'Chennai Port',region:'South'},
+  {name:'Hyderabad IT',region:'South'},
+  {name:'Pune Campus',region:'West'},
+  {name:'Kolkata East',region:'East'},
+  {name:'Ahmedabad Hub',region:'West'},
+  {name:'Jaipur Office',region:'North'},
+  {name:'Lucknow Branch',region:'North'},
+  {name:'Noida Sector',region:'North'},
+  {name:'Gurugram Tower',region:'North'},
+  {name:'Kochi Marine',region:'South'},
+  {name:'Coimbatore Ops',region:'South'},
+  {name:'Nagpur Center',region:'West'},
+  {name:'Bhopal Admin',region:'Central'},
+  {name:'Indore Trade',region:'Central'},
+  {name:'Surat Textile',region:'West'},
+  {name:'Vadodara Unit',region:'West'},
+  {name:'Patna Regional',region:'East'},
+  {name:'Ranchi Field',region:'East'},
+  {name:'Bhubaneswar HQ',region:'East'},
+  {name:'Visakhapatnam',region:'South'},
+  {name:'Vijayawada Ops',region:'South'},
+  {name:'Mysuru Campus',region:'South'},
+  {name:'Mangalore Port',region:'South'},
+  {name:'Chandigarh Sec',region:'North'},
+  {name:'Amritsar Gate',region:'North'},
+  {name:'Jodhpur Desert',region:'North'},
+  {name:'Raipur Central',region:'Central'},
+  {name:'Guwahati NE',region:'East'},
+  {name:'Agartala Field',region:'East'},
+  {name:'Dehradun Hill',region:'North'},
+  {name:'Shimla Annex',region:'North'},
+  {name:'Thiruvanantha',region:'South'}
+];
+
+const seed = (s) => { let x = s; return () => { x = (x*1664525+1013904223)&0xffffffff; return (x>>>0)/4294967296; }; };
+const rnd = seed(42);
+
+function genBase(loc) {
+  const regionBase = {West:480,North:520,South:460,East:380,Central:420};
+  return Math.round((regionBase[loc.region]||450) + rnd()*200) * 100;
+}
+
+const baseProj = LOCATIONS.map(genBase);
+const monthData = Array.from({length:12}, (_,m) => {
+  const r = seed(m*100+7);
+  return LOCATIONS.map((_,i) => {
+    const proj = Math.round(baseProj[i] * (0.9 + r()*0.2) / 1000) * 1000;
+    const drift = (r()-0.45) * 0.25;
+    const actual = Math.round(proj * (1 + drift) / 1000) * 1000;
+    return {proj, actual};
+  });
+});
+
+let curMonth = new Date().getMonth();
+let locChart = null, trendChart = null;
+
+function fmt(n) { return '₹' + (n>=100000 ? (n/100000).toFixed(1)+'L' : (n/1000).toFixed(0)+'K'); }
+function fmtFull(n) { return '₹' + n.toLocaleString('en-IN'); }
+
+function getData() { return monthData[curMonth]; }
+
+function updateKPIs() {
+  const d = getData();
+  const totP = d.reduce((s,x)=>s+x.proj,0);
+  const totA = d.reduce((s,x)=>s+x.actual,0);
+  const varAmt = totA - totP;
+  const varPct = ((varAmt/totP)*100).toFixed(1);
+  const over = d.filter(x=>x.actual>x.proj).length;
+  const under = d.filter(x=>x.actual<=x.proj).length;
+  document.getElementById('kTotalProj').textContent = fmt(totP);
+  document.getElementById('kTotalAct').textContent = fmt(totA);
+  document.getElementById('kActSub').textContent = 'vs ' + fmt(totP) + ' projected';
+  document.getElementById('kActSub').className = 'kpi-sub ' + (varAmt>0?'over':'under');
+  document.getElementById('kVar').textContent = (varAmt>=0?'+':'')+fmt(Math.abs(varAmt));
+  document.getElementById('kVar').className = 'kpi-val ' + (varAmt>0?'over':'under');
+  document.getElementById('kVarPct').textContent = (varAmt>=0?'+':'')+varPct+'% vs projected';
+  document.getElementById('kVarPct').className = 'kpi-sub ' + (varAmt>0?'over':'under');
+  document.getElementById('kOver').textContent = over;
+  document.getElementById('kUnder').textContent = under + ' under budget';
+  document.getElementById('monthLabel').textContent = MONTHS[curMonth] + ' 2025';
+}
+
+function updateLocChart() {
+  const d = getData();
+  const idx = [...Array(35).keys()].sort((a,b)=>d[b].proj-d[a].proj).slice(0,20);
+  const labels = idx.map(i=>LOCATIONS[i].name.substring(0,8));
+  const projs = idx.map(i=>d[i].proj/1000);
+  const actColors = idx.map(i=>d[i].actual>d[i].proj?'#E24B4A':'#1D9E75');
+  const acts = idx.map(i=>d[i].actual/1000);
+  const canvas = document.getElementById('locChart');
+  if(locChart) locChart.destroy();
+  locChart = new Chart(canvas, {
+    type:'bar',
+    data:{
+      labels,
+      datasets:[
+        {label:'Projected',data:projs,backgroundColor:'#378ADD',borderRadius:2,barPercentage:0.7,categoryPercentage:0.8},
+        {label:'Actual',data:acts,backgroundColor:actColors,borderRadius:2,barPercentage:0.7,categoryPercentage:0.8}
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>'₹'+Math.round(ctx.raw)+'K'}}},
+      scales:{
+        x:{ticks:{font:{size:9},color:'#888',autoSkip:false,maxRotation:45},grid:{display:false},border:{display:false}},
+        y:{ticks:{font:{size:9},color:'#888',callback:v=>'₹'+v+'K'},grid:{color:'rgba(128,128,128,0.1)'},border:{display:false}}
+      }
+    }
+  });
+}
+
+function updateTrendChart() {
+  const projTrend = MONTHS.map((_,m)=>Math.round(monthData[m].reduce((s,x)=>s+x.proj,0)/1000));
+  const actTrend = MONTHS.map((_,m)=>Math.round(monthData[m].reduce((s,x)=>s+x.actual,0)/1000));
+  const canvas = document.getElementById('trendChart');
+  if(trendChart) trendChart.destroy();
+  trendChart = new Chart(canvas,{
+    type:'line',
+    data:{
+      labels:MONTHS,
+      datasets:[
+        {label:'Projected',data:projTrend,borderColor:'#378ADD',backgroundColor:'rgba(55,138,221,0.08)',fill:true,tension:0.4,pointRadius:3,pointHoverRadius:5,borderWidth:2,borderDash:[4,3]},
+        {label:'Actual',data:actTrend,borderColor:'#1D9E75',backgroundColor:'rgba(29,158,117,0.08)',fill:true,tension:0.4,pointRadius:3,pointHoverRadius:5,borderWidth:2}
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>'₹'+ctx.raw.toLocaleString()+'K'}}},
+      scales:{
+        x:{ticks:{font:{size:10},color:'#888'},grid:{display:false},border:{display:false}},
+        y:{ticks:{font:{size:10},color:'#888',callback:v=>'₹'+v+'K'},grid:{color:'rgba(128,128,128,0.1)'},border:{display:false}}
+      }
+    }
+  });
+}
+
+function renderTable() {
+  const d = getData();
+  const search = document.getElementById('searchBox').value.toLowerCase();
+  const status = document.getElementById('filterStatus').value;
+  const sort = document.getElementById('sortCol').value;
+  let rows = LOCATIONS.map((loc,i)=>({...loc,idx:i,...d[i]}));
+  if(search) rows = rows.filter(r=>r.name.toLowerCase().includes(search)||r.region.toLowerCase().includes(search));
+  if(status==='over') rows = rows.filter(r=>r.actual>r.proj);
+  if(status==='under') rows = rows.filter(r=>r.actual<=r.proj);
+  if(sort==='projected') rows.sort((a,b)=>b.proj-a.proj);
+  else if(sort==='actual') rows.sort((a,b)=>b.actual-a.actual);
+  else if(sort==='variance') rows.sort((a,b)=>(b.actual-b.proj)-(a.actual-a.proj));
+  else rows.sort((a,b)=>a.name.localeCompare(b.name));
+  const tbody = rows.map(r=>{
+    const v = r.actual - r.proj;
+    const vp = ((v/r.proj)*100).toFixed(1);
+    const over = v>0;
+    const badge = Math.abs(Number(vp))<2?'<span class="badge badge-ok">On track</span>'
+      :(over?`<span class="badge badge-over">+${vp}%</span>`:`<span class="badge badge-under">${vp}%</span>`);
+    const barW = Math.min(Math.abs(v)/r.proj*100,100).toFixed(0);
+    const barColor = over?'#E24B4A':'#1D9E75';
+    const sparkBars = Array.from({length:6},(_,k)=>{
+      const mm = (curMonth-5+k+12)%12;
+      const md = monthData[mm][r.idx];
+      const pct = Math.round(md.actual/md.proj*60+20);
+      const c = md.actual>md.proj?'#E24B4A':'#1D9E75';
+      return `<div class="trend-bar" style="height:${pct}%;background:${c};opacity:${k===5?1:0.5}"></div>`;
+    }).join('');
+    return `<tr>
+      <td><div class="loc-name">${r.name}</div><div class="loc-region">${r.region}</div></td>
+      <td><div class="trend-spark">${sparkBars}</div></td>
+      <td>${fmtFull(r.proj)}</td>
+      <td class="edit-cell"><input type="number" value="${r.actual}" onchange="updateActual(${r.idx},this.value)" step="1000"></td>
+      <td><div class="var-bar-wrap">
+        <span style="font-size:11px;color:${over?'#E24B4A':'#1D9E75'}">${v>=0?'+':''}${fmtFull(v)}</span>
+        <div class="var-mini" style="width:${barW}px;background:${barColor}"></div>
+        ${badge}
+      </div></td>
+    </tr>`;
+  }).join('');
+  document.getElementById('tblWrap').innerHTML = `<table>
+    <thead><tr>
+      <th>Location</th><th>6-mo trend</th><th>Projected</th><th>Actual (editable)</th><th style="text-align:right">Variance</th>
+    </tr></thead>
+    <tbody>${tbody}</tbody>
+  </table>`;
+}
+
+function updateActual(idx, val) {
+  monthData[curMonth][idx].actual = parseInt(val)||0;
+  updateKPIs(); updateLocChart(); renderTable();
+}
+
+function prevMonth() { curMonth=(curMonth-1+12)%12; refresh(); }
+function nextMonth() { curMonth=(curMonth+1)%12; refresh(); }
+function refresh() { updateKPIs(); updateLocChart(); renderTable(); }
+
+function exportCSV() {
+  const d = getData();
+  const rows = [['Location','Region','Projected','Actual','Variance','Variance%']];
+  LOCATIONS.forEach((l,i)=>{
+    const v = d[i].actual-d[i].proj;
+    rows.push([l.name,l.region,d[i].proj,d[i].actual,v,((v/d[i].proj)*100).toFixed(1)+'%']);
+  });
+  const csv = rows.map(r=>r.join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = 'data:text/csv;charset=utf-8,'+encodeURIComponent(csv);
+  a.download = 'admin_expenses_'+MONTHS[curMonth]+'_2025.csv';
+  a.click();
+}
+
+updateTrendChart();
+refresh();
+</script>
